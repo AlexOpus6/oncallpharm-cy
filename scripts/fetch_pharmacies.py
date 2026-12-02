@@ -65,6 +65,26 @@ def geocode_address(cache_key, address, municipality, district, cache):
 
     parts = [p for p in [address, municipality, district, "Cyprus"] if p]
     query = ", ".join(parts)
+
+    # 1. Προσπάθεια με ArcGIS (πιο ακριβές για διευθύνσεις Κύπρου)
+    try:
+        resp = requests.get(
+            "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
+            params={"SingleLine": query, "sourceCountry": "CYP", "f": "json", "maxLocations": 1},
+            headers=NOMINATIM_HEADERS,
+            timeout=15,
+        )
+        data = resp.json()
+        candidates = data.get("candidates", [])
+        if candidates and candidates[0].get("score", 0) >= 75:
+            loc = candidates[0]["location"]
+            coords = {"lat": float(loc["y"]), "lng": float(loc["x"])}
+            cache[cache_key] = coords
+            return coords
+    except Exception as e:
+        print(f"ArcGIS error for '{query}': {e}")
+
+    # 2. Fallback σε Nominatim (OpenStreetMap)
     try:
         resp = requests.get(
             "https://nominatim.openstreetmap.org/search",
@@ -82,7 +102,7 @@ def geocode_address(cache_key, address, municipality, district, cache):
             cache[cache_key] = coords
             return coords
     except Exception as e:
-        print(f"Geocoding error for '{query}': {e}")
+        print(f"Nominatim error for '{query}': {e}")
 
     cache[cache_key] = None
     return None
