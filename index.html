@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>OnCallPharm CY</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --navy: #0f172a;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #1e293b;
+      --surface-2: #0f172a;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --accent: #10b981;
+      --accent-dark: #34d399;
+      --navy: #020617;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 1000;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #0f172a;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 { font-size: 1.05rem; font-weight: 700; line-height: 1.1; }
+    .brand-text small { font-size: 0.75rem; color: var(--accent-dark); font-weight: 600; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .controls {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 999;
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .sub-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .gps-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gps-btn.active {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    .view-toggle {
+      display: flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+    }
+    .view-toggle button {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .view-toggle button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+
+    main {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    #list-view {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .card-title { font-size: 1rem; font-weight: 700; }
+    .badge {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent-dark);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .card-addr { font-size: 0.88rem; color: var(--text); line-height: 1.35; }
+    .card-extra { font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .action-btn {
+      flex: 1;
+      min-width: 100px;
+      text-decoration: none;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .action-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .leaflet-popup-content-wrapper {
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+    }
+    .leaflet-popup-tip { background: var(--surface); }
+    .leaflet-popup-content { margin: 12px; min-width: 230px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#10b981">
+          <path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7V3z"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>OnCallPharm CY</h1>
+        <small id="shift-label">Φόρτωση...</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="lang-btn" title="Language">EN</button>
+      <button class="icon-btn" id="theme-btn" title="Theme">⚙️ Auto</button>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div class="chips" id="district-chips"></div>
+    <div class="sub-controls">
+      <button class="gps-btn" id="gps-btn">📍 <span id="gps-text">Κοντά μου</span></button>
+      <div class="view-toggle">
+        <button id="btn-map" class="active">Χάρτης</button>
+        <button id="btn-list">Λίστα</button>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <div id="map"></div>
+    <div id="list-view"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const I18N = {
+      el: {
+        all: "Όλες",
+        nearMe: "Κοντά μου",
+        locating: "Εντοπισμός...",
+        map: "Χάρτης",
+        list: "Λίστα",
+        shift: "Εφημερία",
+        pharmPhone: "Φαρμακείο",
+        homePhone: "Οικία",
+        noData: "Δεν βρέθηκαν διανυκτερεύοντα φαρμακεία για αυτή την επιλογή.",
+        themeAuto: "⚙️ Auto",
+        themeLight: "☀️ Light",
+        themeDark: "🌙 Dark",
+        districts: {
+          "Λευκωσία": "Λευκωσία",
+          "Λεμεσός": "Λεμεσός",
+          "Λάρνακα": "Λάρνακα",
+          "Πάφος": "Πάφος",
+          "Αμμόχωστος": "Αμμόχωστος"
+        }
+      },
+      en: {
+        all: "All",
+        nearMe: "Near me",
+        locating: "Locating...",
+        map: "Map",
+        list: "List",
+        shift: "On-call",
+        pharmPhone: "Pharmacy",
+        homePhone: "Home",
+        noData: "No on-call pharmacies found for this selection.",
+        themeAuto: "⚙️ Auto",
+        themeLight: "☀️ Light",
+        themeDark: "🌙 Dark",
+        districts: {
+          "Λευκωσία": "Nicosia",
+          "Λεμεσός": "Limassol",
+          "Λάρνακα": "Larnaca",
+          "Πάφος": "Paphos",
+          "Αμμόχωστος": "Famagusta"
+        }
+      }
+    };
+
+    const DISTRICTS = ["Λευκωσία", "Λεμεσός", "Λάρνακα", "Πάφος", "Αμμόχωστος"];
+    let state = {
+      lang: localStorage.getItem("lang") || "el",
+      theme: localStorage.getItem("theme") || "auto", // auto | light | dark
+      district: "ALL",
+      view: "map",
+      userLoc: null,
+      pharmacies: [],
+      activeDate: ""
+    };
+
+    // Map setup
+    const map = L.map("map", { zoomControl: false }).setView([35.095, 33.203], 9);
+    const lightTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      attribution: "&copy; OpenStreetMap &copy; CARTO"
+    });
+    const darkTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      attribution: "&copy; OpenStreetMap &copy; CARTO"
+    });
+    let currentTileLayer = null;
+    const markersLayer = L.layerGroup().addTo(map);
+
+    const pharmacyIcon = L.divIcon({
+      className: "",
+      html: `<div style="width:28px;height:28px;border-radius:50%;background:#10b981;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:grid;place-items:center;color:#fff;font-weight:900;font-size:16px;line-height:1;">+</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+
+    function getEffectiveTheme() {
+      if (state.theme === "auto") {
+        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      return state.theme;
+    }
+
+    function applyTheme() {
+      const eff = getEffectiveTheme();
+      document.documentElement.setAttribute("data-theme", eff);
+      if (currentTileLayer) map.removeLayer(currentTileLayer);
+      currentTileLayer = eff === "dark" ? darkTiles : lightTiles;
+      currentTileLayer.addTo(map);
+
+      const t = I18N[state.lang];
+      const labels = { auto: t.themeAuto, light: t.themeLight, dark: t.themeDark };
+      document.getElementById("theme-btn").textContent = labels[state.theme];
+    }
+
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (state.theme === "auto") applyTheme();
+    });
+
+    function getActiveCyprusDate() {
+      const nowStr = new Date().toLocaleString("en-CA", { timeZone: "Asia/Nicosia", hour12: false });
+      const [datePart, timePart] = nowStr.split(", ");
+      const hour = parseInt(timePart.split(":")[0], 10);
+      const d = new Date(datePart + "T12:00:00");
+      if (hour < 8) d.setDate(d.getDate() - 1);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function buildCardHTML(p) {
+      const t = I18N[state.lang];
+      const distBadge = p.distanceKm != null
+        ? `<span class="badge">${p.distanceKm.toFixed(1)} km</span>`
+        : `<span class="badge">${t.districts[p.district] || p.district}</span>`;
+
+      const query = encodeURIComponent(`${p.address}, ${p.municipality}, Cyprus`);
+      const hasCoords = p.lat != null && p.lng != null;
+      const wazeUrl = hasCoords
+        ? `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`
+        : `https://waze.com/ul?q=${query}&navigate=yes`;
+      const gmapsUrl = hasCoords
+        ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`
+        : `https://www.google.com/maps/search/?api=1&query=${query}`;
+      const appleUrl = hasCoords
+        ? `https://maps.apple.com/?daddr=${p.lat},${p.lng}`
+        : `https://maps.apple.com/?q=${query}`;
+
+      return `
+        <div class="card-top">
+          <div class="card-title">${p.name || "Φαρμακείο"}</div>
+          ${distBadge}
+        </div>
+        <div class="card-addr">${p.address}${p.municipality ? `, ${p.municipality}` : ""}</div>
+        ${p.address_extra ? `<div class="card-extra">${p.address_extra}</div>` : ""}
+        <div class="btn-row">
+          ${p.pharmacy_phone ? `<a class="action-btn primary" href="tel:${p.pharmacy_phone}">📞 ${t.pharmPhone}</a>` : ""}
+          ${p.home_phone ? `<a class="action-btn" href="tel:${p.home_phone}">🏠 ${t.homePhone}</a>` : ""}
+        </div>
+        <div class="btn-row">
+          <a class="action-btn" href="${wazeUrl}" target="_blank" rel="noopener">Waze</a>
+          <a class="action-btn" href="${gmapsUrl}" target="_blank" rel="noopener">Google Maps</a>
+          <a class="action-btn" href="${appleUrl}" target="_blank" rel="noopener">Apple Maps</a>
+        </div>
+      `;
+    }
+
+    function renderChips() {
+      const t = I18N[state.lang];
+      const container = document.getElementById("district-chips");
+      const items = [{ id: "ALL", label: t.all }, ...DISTRICTS.map(d => ({ id: d, label: t.districts[d] }))];
+      container.innerHTML = items.map(item =>
+        `<button class="chip ${state.district === item.id ? "active" : ""}" data-id="${item.id}">${item.label}</button>`
+      ).join("");
+
+      container.querySelectorAll(".chip").forEach(btn => {
+        btn.onclick = () => {
+          state.district = btn.dataset.id;
+          render();
+        };
+      });
+    }
+
+    function render() {
+      const t = I18N[state.lang];
+      document.getElementById("lang-btn").textContent = state.lang === "el" ? "EN" : "GR";
+      document.getElementById("btn-map").textContent = t.map;
+      document.getElementById("btn-list").textContent = t.list;
+      document.getElementById("gps-text").textContent = t.nearMe;
+      if (state.activeDate) {
+        const [y, m, d] = state.activeDate.split("-");
+        document.getElementById("shift-label").textContent = `${t.shift}: ${d}/${m}/${y}`;
+      }
+
+      renderChips();
+      applyTheme();
+
+      let list = state.pharmacies.filter(p => state.district === "ALL" || p.district === state.district);
+      if (state.userLoc) {
+        list = list.map(p => ({
+          ...p,
+          distanceKm: (p.lat != null && p.lng != null)
+            ? haversineKm(state.userLoc.lat, state.userLoc.lng, p.lat, p.lng)
+            : null
+        })).sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
+      }
+
+      // Render map markers
+      markersLayer.clearLayers();
+      const bounds = [];
+      list.forEach(p => {
+        if (p.lat != null && p.lng != null) {
+          const marker = L.marker([p.lat, p.lng], { icon: pharmacyIcon })
+            .bindPopup(buildCardHTML(p));
+          markersLayer.addLayer(marker);
+          bounds.push([p.lat, p.lng]);
+        }
+      });
+      if (bounds.length && state.view === "map") {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+      }
+
+      // Render list
+      const listEl = document.getElementById("list-view");
+      if (!list.length) {
+        listEl.innerHTML = `<div class="empty-state">${t.noData}</div>`;
+      } else {
+        listEl.innerHTML = list.map(p => `<div class="card">${buildCardHTML(p)}</div>`).join("");
+      }
+    }
+
+    // Events
+    document.getElementById("theme-btn").onclick = () => {
+      const order = ["auto", "light", "dark"];
+      state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
+      localStorage.setItem("theme", state.theme);
+      applyTheme();
+    };
+
+    document.getElementById("lang-btn").onclick = () => {
+      state.lang = state.lang === "el" ? "en" : "el";
+      localStorage.setItem("lang", state.lang);
+      render();
+    };
+
+    document.getElementById("btn-map").onclick = () => {
+      state.view = "map";
+      document.getElementById("btn-map").classList.add("active");
+      document.getElementById("btn-list").classList.remove("active");
+      document.getElementById("map").style.display = "block";
+      document.getElementById("list-view").style.display = "none";
+      setTimeout(() => map.invalidateSize(), 100);
+    };
+
+    document.getElementById("btn-list").onclick = () => {
+      state.view = "list";
+      document.getElementById("btn-list").classList.add("active");
+      document.getElementById("btn-map").classList.remove("active");
+      document.getElementById("map").style.display = "none";
+      document.getElementById("list-view").style.display = "flex";
+    };
+
+    document.getElementById("gps-btn").onclick = () => {
+      if (!navigator.geolocation) return;
+      const btn = document.getElementById("gps-btn");
+      document.getElementById("gps-text").textContent = I18N[state.lang].locating;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.userLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          btn.classList.add("active");
+          render();
+          map.setView([state.userLoc.lat, state.userLoc.lng], 13);
+        },
+        () => {
+          document.getElementById("gps-text").textContent = I18N[state.lang].nearMe;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    };
+
+    // Load data
+    async function init() {
+      try {
+        const res = await fetch("./data/pharmacies.json?t=" + Date.now());
+        const data = await res.json();
+        const targetDate = getActiveCyprusDate();
+        let active = (data.pharmacies || []).filter(p => p.date === targetDate);
+
+        if (!active.length && data.pharmacies && data.pharmacies.length) {
+          const dates = [...new Set(data.pharmacies.map(p => p.date))].sort();
+          const fallbackDate = dates[dates.length - 1];
+          state.activeDate = fallbackDate;
+          active = data.pharmacies.filter(p => p.date === fallbackDate);
+        } else {
+          state.activeDate = targetDate;
+        }
+        state.pharmacies = active;
+      } catch (e) {
+        console.error(e);
+      }
+      render();
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    init();
+  </script>
+</body>
+</html>
