@@ -282,6 +282,10 @@
     }
     .leaflet-popup-tip { background: var(--surface); }
     .leaflet-popup-content { margin: 12px; min-width: 230px; }
+
+    [data-theme="dark"] .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
   </style>
 </head>
 <body>
@@ -369,7 +373,7 @@
     const DISTRICTS = ["Λευκωσία", "Λεμεσός", "Λάρνακα", "Πάφος", "Αμμόχωστος"];
     let state = {
       lang: localStorage.getItem("lang") || "el",
-      theme: localStorage.getItem("theme") || "auto", // auto | light | dark
+      theme: localStorage.getItem("theme") || "auto",
       district: "ALL",
       view: "map",
       userLoc: null,
@@ -377,15 +381,12 @@
       activeDate: ""
     };
 
-    // Map setup
+    // Map setup (OpenStreetMap - χωρίς API key)
     const map = L.map("map", { zoomControl: false }).setView([35.095, 33.203], 9);
-    const lightTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO"
-    });
-    const darkTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO"
-    });
-    let currentTileLayer = null;
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
     const markersLayer = L.layerGroup().addTo(map);
 
     const pharmacyIcon = L.divIcon({
@@ -405,9 +406,6 @@
     function applyTheme() {
       const eff = getEffectiveTheme();
       document.documentElement.setAttribute("data-theme", eff);
-      if (currentTileLayer) map.removeLayer(currentTileLayer);
-      currentTileLayer = eff === "dark" ? darkTiles : lightTiles;
-      currentTileLayer.addTo(map);
 
       const t = I18N[state.lang];
       const labels = { auto: t.themeAuto, light: t.themeLight, dark: t.themeDark };
