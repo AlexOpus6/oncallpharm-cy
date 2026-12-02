@@ -21,6 +21,15 @@ NOMINATIM_HEADERS = {
     "User-Agent": "OnCallPharmCY/1.0 (https://github.com/AlexOpus6/oncallpharm-cy)"
 }
 
+BROWSER_HEADERS = {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "el-GR,el;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Referer": "https://www.gov.cy/",
+    "Upgrade-Insecure-Requests": "1",
+}
+
+IMPERSONATE_PROFILES = ["chrome124", "chrome", "safari17_0", "edge101"]
+
 PHONE_PREFIX_TO_DISTRICT = {
     "22": "Λευκωσία",
     "23": "Αμμόχωστος",
@@ -57,6 +66,32 @@ def save_geocache(cache):
     os.makedirs(os.path.dirname(GEOCACHE_PATH), exist_ok=True)
     with open(GEOCACHE_PATH, "w", encoding="utf-8") as f:
         json.dump(cache, f, ensure_ascii=False, indent=2)
+
+
+def load_previous_sources():
+    if os.path.exists(OUTPUT_PATH):
+        try:
+            with open(OUTPUT_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return [("", u) for u in data.get("sources", [])]
+        except Exception:
+            pass
+    return []
+
+
+def fetch_with_retry(url, timeout=25):
+    last_err = None
+    for profile in IMPERSONATE_PROFILES:
+        try:
+            session = cffi_requests.Session(impersonate=profile)
+            resp = session.get(url, headers=BROWSER_HEADERS, timeout=timeout)
+            if resp.status_code == 200:
+                return resp, session
+            last_err = f"HTTP {resp.status_code} ({profile})"
+        except Exception as e:
+            last_err = str(e)
+        time.sleep(2)
+    raise RuntimeError(f"Αποτυχία λήψης {url}: {last_err}")
 
 
 def geocode_address(cache_key, address, municipality, district, cache):
@@ -108,25 +143,33 @@ def geocode_address(cache_key, address, municipality, district, cache):
     return None
 
 
-def get_excel_links(session):
-    resp = session.get(GOV_PAGE_URL, timeout=25)
-    resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, "html.parser")
+def get_excel_links():
+    try:
+        resp, session = fetch_with_retry(GOV_PAGE_URL, timeout=25)
+        soup = BeautifulSoup(resp.text, "html.parser")
 
-    links = []
-    seen = set()
-    for a in soup.find_all("a", href=True):
-        href = a["href"].strip()
-        if re.search(r"\.xlsx?(\?.*)?$", href, re.IGNORECASE):
-            full_url = urljoin(GOV_PAGE_URL, href)
-            if full_url not in seen:
-                seen.add(full_url)
-                text = a.get_text(" ", strip=True)
-                links.append((text, full_url))
+        links = []
+        seen = set()
+        for a in soup.find_all("a", href=True):
+            href = a["href"].strip()
+            if re.search(r"\.xlsx?(\?.*)?$", href, re.IGNORECASE):
+                full_url = urljoin(GOV_PAGE_URL, href)
+                if full_url not in seen:
+                    seen.add(full_url)
+                    text = a.get_text(" ", strip=True)
+                    links.append((text, full_url))
 
-    if not links:
-        raise RuntimeError(f"Δεν βρέθηκαν αρχεία Excel στη σελίδα {GOV_PAGE_URL}")
-    return links
+        if links:
+            return links, session
+    except Exception as e:
+        print(f"Προειδοποίηση στη σελίδα gov.cy: {e}")
+
+    fallback = load_previous_sources()
+    if fallback:
+        print(f"Χρήση {len(fallback)} αποθηκευμένων links από προηγούμενη εκτέλεση.")
+        return fallback, cffi_requests.Session(impersonate="chrome")
+
+    raise RuntimeError(f"Δεν βρέθηκαν αρχεία Excel από {GOV_PAGE_URL}")
 
 
 def guess_district_from_text(text):
@@ -192,8 +235,7 @@ def detect_district(pharm_tel, fallback_district):
 
 def main():
     print(f"Έλεγχος σελίδας: {GOV_PAGE_URL}")
-    session = cffi_requests.Session(impersonate="chrome")
-    links = get_excel_links(session)
+    links, session = get_excel_links()
     print(f"Βρέθηκαν {len(links)} αρχεία Excel.")
 
     now = datetime.now(CYPRUS_TZ)
@@ -210,8 +252,9 @@ def main():
     for link_text, url in links:
         print(f"Λήψη: {link_text or url}")
         try:
-            resp = session.get(url, timeout=30)
-            resp.raise_for_status()
+            resp = session.get(url, headers=BROWSER_HEADERS, timeout=30)
+            if resp.status_code != 200:
+                resp, session = fetch_with_retry(url, timeout=30)
             df = read_excel_with_header_detection(BytesIO(resp.content))
         except Exception as e:
             print(f"  Παράλειψη λόγω σφάλματος: {e}")
