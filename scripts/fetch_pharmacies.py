@@ -10,14 +10,15 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 from bs4 import BeautifulSoup
+from curl_cffi import requests as cffi_requests
 
 GOV_PAGE_URL = "https://www.gov.cy/moh-phs/documents/diimereyonta-farmakeia/"
 GEOCACHE_PATH = "data/geocache.json"
 OUTPUT_PATH = "data/pharmacies.json"
 CYPRUS_TZ = ZoneInfo("Asia/Nicosia")
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; OnCallPharmCY/1.0; +https://github.com/AlexOpus6/oncallpharm-cy)"
+NOMINATIM_HEADERS = {
+    "User-Agent": "OnCallPharmCY/1.0 (https://github.com/AlexOpus6/oncallpharm-cy)"
 }
 
 PHONE_PREFIX_TO_DISTRICT = {
@@ -68,7 +69,7 @@ def geocode_address(cache_key, address, municipality, district, cache):
         resp = requests.get(
             "https://nominatim.openstreetmap.org/search",
             params={"q": query, "format": "json", "limit": 1, "countrycodes": "cy"},
-            headers=HEADERS,
+            headers=NOMINATIM_HEADERS,
             timeout=15,
         )
         time.sleep(1.1)
@@ -87,8 +88,8 @@ def geocode_address(cache_key, address, municipality, district, cache):
     return None
 
 
-def get_excel_links():
-    resp = requests.get(GOV_PAGE_URL, headers=HEADERS, timeout=25)
+def get_excel_links(session):
+    resp = session.get(GOV_PAGE_URL, timeout=25)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
 
@@ -135,12 +136,15 @@ def read_excel_with_header_detection(content):
         header_idx = None
         for idx in range(min(15, len(raw_df))):
             row_vals = [normalize_col(v) for v in raw_df.iloc[idx].tolist()]
-            if any("ημερομην" in v or "date" in v for v in row_vals) and any("επίθετο" in v or "επιθετο" in v or "ονομα" in v or "όνομα" in v for v in row_vals):
+            if any("ημερομην" in v or "date" in v for v in row_vals) and any(
+                "επίθετο" in v or "επιθετο" in v or "ονομα" in v or "όνομα" in v
+                for v in row_vals
+            ):
                 header_idx = idx
                 break
         if header_idx is None:
             continue
-        df = raw_df.iloc[header_idx + 1:].copy()
+        df = raw_df.iloc[header_idx + 1 :].copy()
         df.columns = raw_df.iloc[header_idx].tolist()
         df["_sheet_name"] = str(sheet_name).strip()
         frames.append(df)
@@ -168,7 +172,8 @@ def detect_district(pharm_tel, fallback_district):
 
 def main():
     print(f"Έλεγχος σελίδας: {GOV_PAGE_URL}")
-    links = get_excel_links()
+    session = cffi_requests.Session(impersonate="chrome")
+    links = get_excel_links(session)
     print(f"Βρέθηκαν {len(links)} αρχεία Excel.")
 
     now = datetime.now(CYPRUS_TZ)
@@ -185,7 +190,7 @@ def main():
     for link_text, url in links:
         print(f"Λήψη: {link_text or url}")
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=30)
+            resp = session.get(url, timeout=30)
             resp.raise_for_status()
             df = read_excel_with_header_detection(BytesIO(resp.content))
         except Exception as e:
@@ -210,7 +215,9 @@ def main():
             print(f"  Δεν βρέθηκαν οι αναμενόμενες στήλες: {cols}")
             continue
 
-        df["_parsed_date"] = pd.to_datetime(df[c_date], dayfirst=True, errors="coerce").dt.strftime("%Y-%m-%d")
+        df["_parsed_date"] = pd.to_datetime(
+            df[c_date], dayfirst=True, errors="coerce"
+        ).dt.strftime("%Y-%m-%d")
         filtered = df[df["_parsed_date"].isin(target_dates)].copy()
         if filtered.empty:
             continue
