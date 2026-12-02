@@ -281,7 +281,7 @@
       const addrQuery = encodeURIComponent(`${p.address}, ${p.municipality}, Cyprus`);
       const gmapsQuery = encodeURIComponent(`Φαρμακείο ${p.name}, ${p.address}, ${p.municipality}, Cyprus`);
       const wazeUrl = `https://waze.com/ul?q=${addrQuery}&navigate=yes`;
-      const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${gmapsQuery}`;
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${gmapsQuery}`;
       const appleUrl = `https://maps.apple.com/?q=${addrQuery}`;
 
       return `
