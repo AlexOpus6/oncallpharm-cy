@@ -19,7 +19,6 @@
       --border: #e2e8f0;
       --accent: #10b981;
       --accent-dark: #059669;
-      --navy: #0f172a;
       --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
     }
 
@@ -32,7 +31,6 @@
       --border: #334155;
       --accent: #10b981;
       --accent-dark: #34d399;
-      --navy: #020617;
       --shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
     }
 
@@ -59,227 +57,88 @@
       z-index: 1000;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
+    .brand { display: flex; align-items: center; gap: 10px; }
     .logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: #0f172a;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
+      width: 36px; height: 36px; border-radius: 10px;
+      background: #0f172a; display: grid; place-items: center; flex-shrink: 0;
     }
-
     .brand-text h1 { font-size: 1.05rem; font-weight: 700; line-height: 1.1; }
     .brand-text small { font-size: 0.75rem; color: var(--accent-dark); font-weight: 600; }
 
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
+    .header-actions { display: flex; align-items: center; gap: 6px; }
     .icon-btn {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 10px; font-size: 0.8rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
     }
 
     .controls {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 8px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 999;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; z-index: 999;
     }
 
-    .chips {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      padding-bottom: 2px;
-    }
+    .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
     .chips::-webkit-scrollbar { display: none; }
-
     .chip {
-      background: var(--surface-2);
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
+      background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 12px; font-size: 0.82rem; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
     }
-    .chip.active {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
+    .chip.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
 
-    .sub-controls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
+    .sub-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .gps-btn {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 7px 12px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
     }
     .gps-btn.active {
-      background: rgba(16, 185, 129, 0.15);
-      border-color: var(--accent);
-      color: var(--accent-dark);
+      background: rgba(16, 185, 129, 0.15); border-color: var(--accent); color: var(--accent-dark);
     }
 
     .view-toggle {
-      display: flex;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 2px;
+      display: flex; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 2px;
     }
     .view-toggle button {
-      background: transparent;
-      color: var(--text-muted);
-      border: none;
-      border-radius: 8px;
-      padding: 5px 12px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
+      background: transparent; color: var(--text-muted); border: none;
+      border-radius: 8px; padding: 5px 12px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
     }
     .view-toggle button.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+      background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12);
     }
 
-    main {
-      flex: 1;
-      position: relative;
-      overflow: hidden;
-    }
-
-    #map {
-      width: 100%;
-      height: 100%;
-    }
-
+    main { flex: 1; position: relative; overflow: hidden; }
+    #map { width: 100%; height: 100%; }
     #list-view {
-      width: 100%;
-      height: 100%;
-      overflow-y: auto;
-      padding: 12px;
-      display: none;
-      flex-direction: column;
-      gap: 10px;
+      width: 100%; height: 100%; overflow-y: auto; padding: 12px;
+      display: none; flex-direction: column; gap: 10px;
     }
 
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px;
     }
-
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-    }
-
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .card-title { font-size: 1rem; font-weight: 700; }
     .badge {
-      background: rgba(16, 185, 129, 0.15);
-      color: var(--accent-dark);
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
+      background: rgba(16, 185, 129, 0.15); color: var(--accent-dark);
+      font-size: 0.74rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
     }
-
     .card-addr { font-size: 0.88rem; color: var(--text); line-height: 1.35; }
     .card-extra { font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
 
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 4px;
-    }
-
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
     .action-btn {
-      flex: 1;
-      min-width: 100px;
-      text-decoration: none;
-      text-align: center;
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
+      flex: 1; min-width: 95px; text-decoration: none; text-align: center;
+      padding: 8px 10px; border-radius: 10px; font-size: 0.8rem; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
     }
+    .action-btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 0.95rem; }
 
-    .action-btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 40px 20px;
-      color: var(--text-muted);
-      font-size: 0.95rem;
-    }
-
-    .leaflet-popup-content-wrapper {
-      background: var(--surface);
-      color: var(--text);
-      border-radius: 14px;
-      box-shadow: var(--shadow);
-    }
+    .leaflet-popup-content-wrapper { background: var(--surface); color: var(--text); border-radius: 14px; box-shadow: var(--shadow); }
     .leaflet-popup-tip { background: var(--surface); }
     .leaflet-popup-content { margin: 12px; min-width: 230px; }
 
@@ -327,45 +186,25 @@
   <script>
     const I18N = {
       el: {
-        all: "Όλες",
-        nearMe: "Κοντά μου",
-        locating: "Εντοπισμός...",
-        map: "Χάρτης",
-        list: "Λίστα",
-        shift: "Εφημερία",
-        pharmPhone: "Φαρμακείο",
-        homePhone: "Οικία",
+        all: "Όλες", nearMe: "Κοντά μου", locating: "Εντοπισμός...",
+        map: "Χάρτης", list: "Λίστα", shift: "Εφημερία",
+        pharmPhone: "Φαρμακείο", homePhone: "Οικία",
         noData: "Δεν βρέθηκαν διανυκτερεύοντα φαρμακεία για αυτή την επιλογή.",
-        themeAuto: "⚙️ Auto",
-        themeLight: "☀️ Light",
-        themeDark: "🌙 Dark",
+        themeAuto: "⚙️ Auto", themeLight: "☀️ Light", themeDark: "🌙 Dark",
         districts: {
-          "Λευκωσία": "Λευκωσία",
-          "Λεμεσός": "Λεμεσός",
-          "Λάρνακα": "Λάρνακα",
-          "Πάφος": "Πάφος",
-          "Αμμόχωστος": "Αμμόχωστος"
+          "Λευκωσία": "Λευκωσία", "Λεμεσός": "Λεμεσός",
+          "Λάρνακα": "Λάρνακα", "Πάφος": "Πάφος", "Αμμόχωστος": "Αμμόχωστος"
         }
       },
       en: {
-        all: "All",
-        nearMe: "Near me",
-        locating: "Locating...",
-        map: "Map",
-        list: "List",
-        shift: "On-call",
-        pharmPhone: "Pharmacy",
-        homePhone: "Home",
+        all: "All", nearMe: "Near me", locating: "Locating...",
+        map: "Map", list: "List", shift: "On-call",
+        pharmPhone: "Pharmacy", homePhone: "Home",
         noData: "No on-call pharmacies found for this selection.",
-        themeAuto: "⚙️ Auto",
-        themeLight: "☀️ Light",
-        themeDark: "🌙 Dark",
+        themeAuto: "⚙️ Auto", themeLight: "☀️ Light", themeDark: "🌙 Dark",
         districts: {
-          "Λευκωσία": "Nicosia",
-          "Λεμεσός": "Limassol",
-          "Λάρνακα": "Larnaca",
-          "Πάφος": "Paphos",
-          "Αμμόχωστος": "Famagusta"
+          "Λευκωσία": "Nicosia", "Λεμεσός": "Limassol",
+          "Λάρνακα": "Larnaca", "Πάφος": "Paphos", "Αμμόχωστος": "Famagusta"
         }
       }
     };
@@ -381,7 +220,6 @@
       activeDate: ""
     };
 
-    // Map setup (OpenStreetMap - χωρίς API key)
     const map = L.map("map", { zoomControl: false }).setView([35.095, 33.203], 9);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -406,7 +244,6 @@
     function applyTheme() {
       const eff = getEffectiveTheme();
       document.documentElement.setAttribute("data-theme", eff);
-
       const t = I18N[state.lang];
       const labels = { auto: t.themeAuto, light: t.themeLight, dark: t.themeDark };
       document.getElementById("theme-btn").textContent = labels[state.theme];
@@ -441,17 +278,11 @@
         ? `<span class="badge">${p.distanceKm.toFixed(1)} km</span>`
         : `<span class="badge">${t.districts[p.district] || p.district}</span>`;
 
-      const query = encodeURIComponent(`${p.address}, ${p.municipality}, Cyprus`);
-      const hasCoords = p.lat != null && p.lng != null;
-      const wazeUrl = hasCoords
-        ? `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`
-        : `https://waze.com/ul?q=${query}&navigate=yes`;
-      const gmapsUrl = hasCoords
-        ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`
-        : `https://www.google.com/maps/search/?api=1&query=${query}`;
-      const appleUrl = hasCoords
-        ? `https://maps.apple.com/?daddr=${p.lat},${p.lng}`
-        : `https://maps.apple.com/?q=${query}`;
+      const addrQuery = encodeURIComponent(`${p.address}, ${p.municipality}, Cyprus`);
+      const gmapsQuery = encodeURIComponent(`Φαρμακείο ${p.name}, ${p.address}, ${p.municipality}, Cyprus`);
+      const wazeUrl = `https://waze.com/ul?q=${addrQuery}&navigate=yes`;
+      const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${gmapsQuery}`;
+      const appleUrl = `https://maps.apple.com/?q=${addrQuery}`;
 
       return `
         <div class="card-top">
@@ -481,10 +312,7 @@
       ).join("");
 
       container.querySelectorAll(".chip").forEach(btn => {
-        btn.onclick = () => {
-          state.district = btn.dataset.id;
-          render();
-        };
+        btn.onclick = () => { state.district = btn.dataset.id; render(); };
       });
     }
 
@@ -512,13 +340,11 @@
         })).sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
       }
 
-      // Render map markers
       markersLayer.clearLayers();
       const bounds = [];
       list.forEach(p => {
         if (p.lat != null && p.lng != null) {
-          const marker = L.marker([p.lat, p.lng], { icon: pharmacyIcon })
-            .bindPopup(buildCardHTML(p));
+          const marker = L.marker([p.lat, p.lng], { icon: pharmacyIcon }).bindPopup(buildCardHTML(p));
           markersLayer.addLayer(marker);
           bounds.push([p.lat, p.lng]);
         }
@@ -527,16 +353,12 @@
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
       }
 
-      // Render list
       const listEl = document.getElementById("list-view");
-      if (!list.length) {
-        listEl.innerHTML = `<div class="empty-state">${t.noData}</div>`;
-      } else {
-        listEl.innerHTML = list.map(p => `<div class="card">${buildCardHTML(p)}</div>`).join("");
-      }
+      listEl.innerHTML = !list.length
+        ? `<div class="empty-state">${t.noData}</div>`
+        : list.map(p => `<div class="card">${buildCardHTML(p)}</div>`).join("");
     }
 
-    // Events
     document.getElementById("theme-btn").onclick = () => {
       const order = ["auto", "light", "dark"];
       state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
@@ -578,14 +400,11 @@
           render();
           map.setView([state.userLoc.lat, state.userLoc.lng], 13);
         },
-        () => {
-          document.getElementById("gps-text").textContent = I18N[state.lang].nearMe;
-        },
+        () => { document.getElementById("gps-text").textContent = I18N[state.lang].nearMe; },
         { enableHighAccuracy: true, timeout: 10000 }
       );
     };
 
-    // Load data
     async function init() {
       try {
         const res = await fetch("./data/pharmacies.json?t=" + Date.now());
@@ -602,9 +421,7 @@
           state.activeDate = targetDate;
         }
         state.pharmacies = active;
-      } catch (e) {
-        console.error(e);
-      }
+      } catch (e) { console.error(e); }
       render();
     }
 
