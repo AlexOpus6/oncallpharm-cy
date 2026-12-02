@@ -4,18 +4,20 @@ import re
 import time
 from datetime import datetime, timedelta
 from io import BytesIO
+from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 import requests
+from bs4 import BeautifulSoup
 
-DATASET_API = "https://www.data.gov.cy/api/3/action/package_show?id=katalogos-diimereyonton-farmakeion"
+GOV_PAGE_URL = "https://www.gov.cy/moh-phs/documents/diimereyonta-farmakeia/"
 GEOCACHE_PATH = "data/geocache.json"
 OUTPUT_PATH = "data/pharmacies.json"
 CYPRUS_TZ = ZoneInfo("Asia/Nicosia")
 
 HEADERS = {
-    "User-Agent": "OnCallPharmCY/1.0 (https://github.com/oncallpharm-cy)"
+    "User-Agent": "Mozilla/5.0 (compatible; OnCallPharmCY/1.0; +https://github.com/AlexOpus6/oncallpharm-cy)"
 }
 
 PHONE_PREFIX_TO_DISTRICT = {
@@ -24,6 +26,22 @@ PHONE_PREFIX_TO_DISTRICT = {
     "24": "Λάρνακα",
     "25": "Λεμεσός",
     "26": "Πάφος",
+}
+
+DISTRICT_KEYWORDS = {
+    "λευκωσ": "Λευκωσία",
+    "nicosia": "Λευκωσία",
+    "λεμεσ": "Λεμεσός",
+    "limassol": "Λεμεσός",
+    "λαρνακ": "Λάρνακα",
+    "λάρνακ": "Λάρνακα",
+    "larnaca": "Λάρνακα",
+    "παφ": "Πάφος",
+    "πάφ": "Πάφος",
+    "paphos": "Πάφος",
+    "αμμοχ": "Αμμόχωστος",
+    "αμμόχ": "Αμμόχωστος",
+    "famagusta": "Αμμόχωστος",
 }
 
 
@@ -69,43 +87,33 @@ def geocode_address(cache_key, address, municipality, district, cache):
     return None
 
 
-def get_latest_resource_url():
-    resp = requests.get(DATASET_API, headers=HEADERS, timeout=20)
+def get_excel_links():
+    resp = requests.get(GOV_PAGE_URL, headers=HEADERS, timeout=25)
     resp.raise_for_status()
-    data = resp.json()
-    resources = data.get("result", {}).get("resources", [])
+    soup = BeautifulSoup(resp.text, "html.parser")
 
-    valid = [
-        r for r in resources
-        if str(r.get("format", "")).upper() in ("CSV", "XLSX", "XLS")
-    ]
-    if not valid:
-        raise RuntimeError("Δεν βρέθηκε αρχείο CSV/XLSX στο data.gov.cy")
+    links = []
+    seen = set()
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if re.search(r"\.xlsx?(\?.*)?$", href, re.IGNORECASE):
+            full_url = urljoin(GOV_PAGE_URL, href)
+            if full_url not in seen:
+                seen.add(full_url)
+                text = a.get_text(" ", strip=True)
+                links.append((text, full_url))
 
-    valid.sort(key=lambda r: r.get("last_modified") or r.get("created") or "", reverse=True)
-    return valid[0]["url"], str(valid[0].get("format", "")).upper()
+    if not links:
+        raise RuntimeError(f"Δεν βρέθηκαν αρχεία Excel στη σελίδα {GOV_PAGE_URL}")
+    return links
 
 
-def load_all_sheets(url, fmt):
-    resp = requests.get(url, headers=HEADERS, timeout=30)
-    resp.raise_for_status()
-    content = BytesIO(resp.content)
-
-    if fmt in ("XLSX", "XLS"):
-        sheets = pd.read_excel(content, sheet_name=None)
-        frames = []
-        for sheet_name, df in sheets.items():
-            df["_sheet_name"] = str(sheet_name).strip()
-            frames.append(df)
-        return pd.concat(frames, ignore_index=True)
-
-    try:
-        df = pd.read_csv(content, encoding="utf-8-sig")
-    except UnicodeDecodeError:
-        content.seek(0)
-        df = pd.read_csv(content, encoding="cp1253")
-    df["_sheet_name"] = ""
-    return df
+def guess_district_from_text(text):
+    t = text.lower()
+    for kw, dist in DISTRICT_KEYWORDS.items():
+        if kw in t:
+            return dist
+    return ""
 
 
 def normalize_col(col):
@@ -120,6 +128,25 @@ def find_col(columns, keywords):
     return None
 
 
+def read_excel_with_header_detection(content):
+    sheets = pd.read_excel(content, sheet_name=None, header=None)
+    frames = []
+    for sheet_name, raw_df in sheets.items():
+        header_idx = None
+        for idx in range(min(15, len(raw_df))):
+            row_vals = [normalize_col(v) for v in raw_df.iloc[idx].tolist()]
+            if any("ημερομην" in v or "date" in v for v in row_vals) and any("επίθετο" in v or "επιθετο" in v or "ονομα" in v or "όνομα" in v for v in row_vals):
+                header_idx = idx
+                break
+        if header_idx is None:
+            continue
+        df = raw_df.iloc[header_idx + 1:].copy()
+        df.columns = raw_df.iloc[header_idx].tolist()
+        df["_sheet_name"] = str(sheet_name).strip()
+        frames.append(df)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
 def clean_phone(val):
     if pd.isna(val):
         return ""
@@ -130,36 +157,19 @@ def clean_phone(val):
     return digits
 
 
-def detect_district(pharm_tel, sheet_name):
+def detect_district(pharm_tel, fallback_district):
     digits = re.sub(r"\D", "", pharm_tel)
     if digits.startswith("357"):
         digits = digits[3:]
     if len(digits) >= 2 and digits[:2] in PHONE_PREFIX_TO_DISTRICT:
         return PHONE_PREFIX_TO_DISTRICT[digits[:2]]
-    return sheet_name or "Κύπρος"
+    return fallback_district or "Κύπρος"
 
 
 def main():
-    print("Αναζήτηση επίσημης λίστας από data.gov.cy...")
-    url, fmt = get_latest_resource_url()
-    print(f"Λήψη ({fmt}): {url}")
-    df = load_all_sheets(url, fmt)
-
-    cols = list(df.columns)
-    print("Στήλες αρχείου:", cols)
-
-    c_date = find_col(cols, ["ημερομην", "date"])
-    c_am = find_col(cols, ["αμ", "α.μ."])
-    c_surname = find_col(cols, ["επίθετο", "επιθετο", "surname"])
-    c_firstname = find_col(cols, ["ονομα", "όνομα", "name"])
-    c_address = find_col(cols, ["διεύθυνση", "διευθυνση", "address"])
-    c_extra = find_col(cols, ["συμπληρωματ"])
-    c_municipality = find_col(cols, ["δήμος", "δημος", "κοινότητα", "κοινοτητα"])
-    c_phone_pharm = find_col(cols, ["φαρμακείου", "φαρμακειου", "pharmacy"])
-    c_phone_home = find_col(cols, ["οικίας", "οικιας", "house", "home"])
-
-    if not c_date or not c_surname:
-        raise RuntimeError(f"Αδυναμία αντιστοίχισης στηλών. Βρέθηκαν: {cols}")
+    print(f"Έλεγχος σελίδας: {GOV_PAGE_URL}")
+    links = get_excel_links()
+    print(f"Βρέθηκαν {len(links)} αρχεία Excel.")
 
     now = datetime.now(CYPRUS_TZ)
     target_dates = {
@@ -168,48 +178,83 @@ def main():
         (now + timedelta(days=1)).strftime("%Y-%m-%d"),
     }
 
-    df["_parsed_date"] = pd.to_datetime(df[c_date], dayfirst=True, errors="coerce").dt.strftime("%Y-%m-%d")
-    filtered = df[df["_parsed_date"].isin(target_dates)].copy()
-
     geocache = load_geocache()
     records = []
+    used_sources = []
 
-    for _, row in filtered.iterrows():
-        am = str(row[c_am]).split(".")[0].strip() if c_am and pd.notna(row[c_am]) else ""
-        first = str(row[c_firstname]).strip() if c_firstname and pd.notna(row[c_firstname]) else ""
-        last = str(row[c_surname]).strip() if c_surname and pd.notna(row[c_surname]) else ""
-        full_name = f"{first} {last}".strip()
+    for link_text, url in links:
+        print(f"Λήψη: {link_text or url}")
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=30)
+            resp.raise_for_status()
+            df = read_excel_with_header_detection(BytesIO(resp.content))
+        except Exception as e:
+            print(f"  Παράλειψη λόγω σφάλματος: {e}")
+            continue
 
-        address = str(row[c_address]).strip() if c_address and pd.notna(row[c_address]) else ""
-        address_extra = str(row[c_extra]).strip() if c_extra and pd.notna(row[c_extra]) else ""
-        municipality = str(row[c_municipality]).strip() if c_municipality and pd.notna(row[c_municipality]) else ""
+        if df.empty:
+            continue
 
-        pharm_tel = clean_phone(row[c_phone_pharm]) if c_phone_pharm else ""
-        home_tel = clean_phone(row[c_phone_home]) if c_phone_home else ""
-        district = detect_district(pharm_tel, row.get("_sheet_name", ""))
+        cols = list(df.columns)
+        c_date = find_col(cols, ["ημερομην", "date"])
+        c_am = find_col(cols, ["αμ", "α.μ."])
+        c_surname = find_col(cols, ["επίθετο", "επιθετο", "surname"])
+        c_firstname = find_col(cols, ["ονομα", "όνομα", "name"])
+        c_address = find_col(cols, ["διεύθυνση", "διευθυνση", "address"])
+        c_extra = find_col(cols, ["συμπληρωματ"])
+        c_municipality = find_col(cols, ["δήμος", "δημος", "κοινότητα", "κοινοτητα"])
+        c_phone_pharm = find_col(cols, ["φαρμακείου", "φαρμακειου", "pharmacy"])
+        c_phone_home = find_col(cols, ["οικίας", "οικιας", "house", "home"])
 
-        cache_key = f"am_{am}" if am else f"{address}_{municipality}".lower()
-        coords = geocode_address(cache_key, address, municipality, district, geocache) if address else None
+        if not c_date or not c_surname:
+            print(f"  Δεν βρέθηκαν οι αναμενόμενες στήλες: {cols}")
+            continue
 
-        records.append({
-            "id": am,
-            "date": row["_parsed_date"],
-            "district": district,
-            "municipality": municipality,
-            "name": full_name,
-            "address": address,
-            "address_extra": address_extra,
-            "pharmacy_phone": pharm_tel,
-            "home_phone": home_tel,
-            "lat": coords["lat"] if coords else None,
-            "lng": coords["lng"] if coords else None,
-        })
+        df["_parsed_date"] = pd.to_datetime(df[c_date], dayfirst=True, errors="coerce").dt.strftime("%Y-%m-%d")
+        filtered = df[df["_parsed_date"].isin(target_dates)].copy()
+        if filtered.empty:
+            continue
+
+        used_sources.append(url)
+        fallback_district = guess_district_from_text(f"{link_text} {url}")
+
+        for _, row in filtered.iterrows():
+            am = str(row[c_am]).split(".")[0].strip() if c_am and pd.notna(row[c_am]) else ""
+            first = str(row[c_firstname]).strip() if c_firstname and pd.notna(row[c_firstname]) else ""
+            last = str(row[c_surname]).strip() if c_surname and pd.notna(row[c_surname]) else ""
+            full_name = f"{first} {last}".strip()
+
+            address = str(row[c_address]).strip() if c_address and pd.notna(row[c_address]) else ""
+            address_extra = str(row[c_extra]).strip() if c_extra and pd.notna(row[c_extra]) else ""
+            municipality = str(row[c_municipality]).strip() if c_municipality and pd.notna(row[c_municipality]) else ""
+
+            pharm_tel = clean_phone(row[c_phone_pharm]) if c_phone_pharm else ""
+            home_tel = clean_phone(row[c_phone_home]) if c_phone_home else ""
+            district = detect_district(pharm_tel, fallback_district or row.get("_sheet_name", ""))
+
+            cache_key = f"am_{am}" if am else f"{address}_{municipality}".lower()
+            coords = geocode_address(cache_key, address, municipality, district, geocache) if address else None
+
+            records.append({
+                "id": am,
+                "date": row["_parsed_date"],
+                "district": district,
+                "municipality": municipality,
+                "name": full_name,
+                "address": address,
+                "address_extra": address_extra,
+                "pharmacy_phone": pharm_tel,
+                "home_phone": home_tel,
+                "lat": coords["lat"] if coords else None,
+                "lng": coords["lng"] if coords else None,
+            })
 
     save_geocache(geocache)
 
     output = {
         "updated_at": now.isoformat(),
-        "source": url,
+        "source_page": GOV_PAGE_URL,
+        "sources": used_sources,
         "count": len(records),
         "pharmacies": records,
     }
