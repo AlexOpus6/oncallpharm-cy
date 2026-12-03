@@ -215,6 +215,7 @@
       border-radius: 10px; padding: 11px; font-size: 0.92rem; font-weight: 700;
       cursor: pointer; width: 100%;
     }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
   </style>
 </head>
 <body>
@@ -260,7 +261,7 @@
         <h2 id="bug-title">🐞 Αναφορά Προβλήματος</h2>
         <button class="close-btn" id="bug-close" type="button">✕</button>
       </div>
-      <form id="bug-form" data-endpoint="https://formsubmit.co/ajax/YOUR_ID_HERE">
+      <form id="bug-form" data-endpoint="https://formsubmit.co/ajax/439692f7eb3224e0b05506aecf585b0f">
         <div class="form-group">
           <label for="bug-desc" id="bug-desc-label">Περιγραφή προβλήματος *</label>
           <textarea id="bug-desc" name="description" required placeholder="Περιγράψτε τι συνέβη..."></textarea>
@@ -289,7 +290,7 @@
         bugTitle: "🐞 Αναφορά Προβλήματος",
         bugDescLabel: "Περιγραφή προβλήματος *",
         bugDescPlaceholder: "Περιγράψτε τι συνέβη...",
-        bugFileLabel: "Screenshot (προαιρετικό, έως 5MB)",
+        bugFileLabel: "Screenshot (προαιρετικό)",
         bugSubmit: "Αποστολή Αναφοράς",
         districts: {
           "Λευκωσία": "Λευκωσία", "Λεμεσός": "Λεμεσός",
@@ -307,7 +308,7 @@
         bugTitle: "🐞 Report a Bug",
         bugDescLabel: "Problem description *",
         bugDescPlaceholder: "Describe what happened...",
-        bugFileLabel: "Screenshot (optional, up to 5MB)",
+        bugFileLabel: "Screenshot (optional)",
         bugSubmit: "Send Report",
         districts: {
           "Λευκωσία": "Nicosia", "Λεμεσός": "Limassol",
@@ -513,20 +514,78 @@
         : list.map(p => `<div class="card">${buildCardHTML(p)}</div>`).join("");
     }
 
-    // Bug modal events
+    // Bug modal events (AJAX + αυτόματη συμπίεση screenshot)
     const bugModal = document.getElementById("bug-modal");
+    const bugForm = document.getElementById("bug-form");
+    const bugStatus = document.getElementById("bug-status");
+    const bugSubmitBtn = document.getElementById("bug-submit");
+
+    function compressImage(file, maxWidth = 1280, quality = 0.75) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const scale = Math.min(1, maxWidth / img.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", quality);
+        };
+        img.onerror = () => resolve(file);
+        img.src = url;
+      });
+    }
+
     document.getElementById("bug-btn").onclick = () => {
-      document.getElementById("bug-device-info").value =
-        `Date: ${new Date().toISOString()} | Shift: ${state.activeDate} | UA: ${navigator.userAgent}`;
+      bugStatus.textContent = "";
       bugModal.classList.add("open");
     };
     document.getElementById("bug-close").onclick = () => bugModal.classList.remove("open");
     bugModal.onclick = (e) => { if (e.target === bugModal) bugModal.classList.remove("open"); };
-    document.getElementById("bug-form").onsubmit = () => {
-      setTimeout(() => {
-        bugModal.classList.remove("open");
-        document.getElementById("bug-form").reset();
-      }, 300);
+
+    bugForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const isEl = state.lang === "el";
+      bugSubmitBtn.disabled = true;
+      bugSubmitBtn.textContent = isEl ? "Αποστολή..." : "Sending...";
+      bugStatus.style.color = "var(--text-muted)";
+      bugStatus.textContent = "";
+
+      try {
+        const formData = new FormData();
+        formData.append("_subject", "OnCallPharm CY - Bug Report");
+        formData.append("_captcha", "false");
+        formData.append("_template", "table");
+        formData.append("description", document.getElementById("bug-desc").value);
+        formData.append("device_info", `Date: ${new Date().toISOString()} | Shift: ${state.activeDate} | UA: ${navigator.userAgent}`);
+
+        const fileInput = document.getElementById("bug-file");
+        if (fileInput.files && fileInput.files[0]) {
+          const compressed = await compressImage(fileInput.files[0]);
+          formData.append("attachment", compressed, "screenshot.jpg");
+        }
+
+        const res = await fetch(bugForm.dataset.endpoint, {
+          method: "POST",
+          body: formData,
+          headers: { Accept: "application/json" }
+        });
+
+        if (!res.ok) throw new Error("HTTP " + res.status);
+
+        bugStatus.style.color = "var(--accent-dark)";
+        bugStatus.textContent = isEl ? "✅ Ευχαριστούμε! Η αναφορά στάλθηκε." : "✅ Thank you! Report sent.";
+        bugForm.reset();
+        setTimeout(() => bugModal.classList.remove("open"), 1500);
+      } catch (err) {
+        bugStatus.style.color = "#ef4444";
+        bugStatus.textContent = isEl ? "❌ Αποτυχία αποστολής. Δοκιμάστε ξανά." : "❌ Failed to send. Please try again.";
+      } finally {
+        bugSubmitBtn.disabled = false;
+        bugSubmitBtn.textContent = I18N[state.lang].bugSubmit;
+      }
     };
 
     document.getElementById("theme-btn").onclick = () => {
