@@ -1,5 +1,5 @@
-const CACHE_NAME = "oncallpharm-cy-v2";
-const ASSETS = ["./", "./index.html", "./manifest.json"];
+const CACHE_NAME = "oncallpharm-cy-v3";
+const ASSETS = ["./", "./index.html", "./manifest.json", "./logo.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
