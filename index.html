@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>OnCallPharm CY</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
@@ -20,6 +22,9 @@
       --accent: #10b981;
       --accent-dark: #059669;
       --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --warn-border: #fde68a;
     }
 
     [data-theme="dark"] {
@@ -32,6 +37,9 @@
       --accent: #10b981;
       --accent-dark: #34d399;
       --shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+      --warn-bg: #451a03;
+      --warn-text: #fde68a;
+      --warn-border: #78350f;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -49,7 +57,7 @@
     header {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -59,22 +67,37 @@
 
     .brand { display: flex; align-items: center; gap: 10px; }
     .logo {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: #0f172a; display: grid; place-items: center; flex-shrink: 0;
+      width: 38px; height: 38px; border-radius: 10px;
+      background: #ffffff; border: 1px solid var(--border);
+      overflow: hidden; flex-shrink: 0; display: grid; place-items: center;
     }
+    .logo img { width: 100%; height: 100%; object-fit: cover; }
     .brand-text h1 { font-size: 1.05rem; font-weight: 700; line-height: 1.1; }
     .brand-text small { font-size: 0.75rem; color: var(--accent-dark); font-weight: 600; }
 
     .header-actions { display: flex; align-items: center; gap: 6px; }
     .icon-btn {
       background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 7px 10px; font-size: 0.8rem; font-weight: 600;
+      border-radius: 10px; padding: 7px 9px; font-size: 0.8rem; font-weight: 600;
       cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+
+    .night-banner {
+      display: none;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-bottom: 1px solid var(--warn-border);
+      padding: 8px 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: center;
+      z-index: 999;
     }
 
     .controls {
       background: var(--surface); border-bottom: 1px solid var(--border);
-      padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; z-index: 999;
+      padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; z-index: 998;
     }
 
     .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -145,15 +168,60 @@
     [data-theme="dark"] .leaflet-tile-pane {
       filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
     }
+
+    .user-dot {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #2563eb; border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25), 0 2px 6px rgba(0, 0, 0, 0.35);
+      animation: gpsPulse 2s infinite;
+    }
+
+    @keyframes gpsPulse {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35); }
+      70% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0), 0 2px 6px rgba(0, 0, 0, 0.35); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 2px 6px rgba(0, 0, 0, 0.35); }
+    }
+
+    /* Bug Report Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 2000; backdrop-filter: blur(2px);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 16px;
+      width: 100%; max-width: 420px; padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h2 { font-size: 1.05rem; font-weight: 700; }
+    .close-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; width: 32px; height: 32px; font-size: 1rem; cursor: pointer;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); }
+    .form-group textarea, .form-group input[type="file"] {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font-family: inherit; font-size: 0.9rem;
+    }
+    .form-group textarea { min-height: 100px; resize: vertical; }
+    .submit-btn {
+      background: var(--accent); color: #ffffff; border: none;
+      border-radius: 10px; padding: 11px; font-size: 0.92rem; font-weight: 700;
+      cursor: pointer; width: 100%;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <div class="logo">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="#10b981">
-          <path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7V3z"/>
-        </svg>
+        <img src="./logo.png" alt="OnCallPharm CY" />
       </div>
       <div class="brand-text">
         <h1>OnCallPharm CY</h1>
@@ -161,10 +229,13 @@
       </div>
     </div>
     <div class="header-actions">
+      <button class="icon-btn" id="bug-btn" title="Report Bug">🐞</button>
       <button class="icon-btn" id="lang-btn" title="Language">EN</button>
       <button class="icon-btn" id="theme-btn" title="Theme">⚙️ Auto</button>
     </div>
   </header>
+
+  <div id="night-banner" class="night-banner"></div>
 
   <section class="controls">
     <div class="chips" id="district-chips"></div>
@@ -182,15 +253,46 @@
     <div id="list-view"></div>
   </main>
 
+  <!-- Bug Report Modal -->
+  <div class="modal-overlay" id="bug-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="bug-title">🐞 Αναφορά Προβλήματος</h2>
+        <button class="close-btn" id="bug-close" type="button">✕</button>
+      </div>
+      <form id="bug-form" action="https://formsubmit.co/alexopus6@gmail.com" method="POST" enctype="multipart/form-data" target="_blank">
+        <input type="hidden" name="_subject" value="OnCallPharm CY - Bug Report" />
+        <input type="hidden" name="_template" value="table" />
+        <input type="hidden" name="device_info" id="bug-device-info" />
+        <div class="form-group">
+          <label for="bug-desc" id="bug-desc-label">Περιγραφή προβλήματος *</label>
+          <textarea id="bug-desc" name="description" required placeholder="Περιγράψτε τι συνέβη..."></textarea>
+        </div>
+        <div class="form-group" style="margin-top: 10px;">
+          <label for="bug-file" id="bug-file-label">Screenshot (προαιρετικό, έως 5MB)</label>
+          <input type="file" id="bug-file" name="attachment" accept="image/*" />
+        </div>
+        <button type="submit" class="submit-btn" id="bug-submit" style="margin-top: 12px;">Αποστολή Αναφοράς</button>
+      </form>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const I18N = {
       el: {
         all: "Όλες", nearMe: "Κοντά μου", locating: "Εντοπισμός...",
+        myLocation: "Η τοποθεσία μου",
         map: "Χάρτης", list: "Λίστα", shift: "Εφημερία",
         pharmPhone: "Φαρμακείο", homePhone: "Οικία",
         noData: "Δεν βρέθηκαν διανυκτερεύοντα φαρμακεία για αυτή την επιλογή.",
         themeAuto: "⚙️ Auto", themeLight: "☀️ Light", themeDark: "🌙 Dark",
+        nightBanner: "🌙 Τα φαρμακεία είναι κλειστά (έως 08:00) — καλέστε πρώτα στο τηλέφωνο οικίας.",
+        bugTitle: "🐞 Αναφορά Προβλήματος",
+        bugDescLabel: "Περιγραφή προβλήματος *",
+        bugDescPlaceholder: "Περιγράψτε τι συνέβη...",
+        bugFileLabel: "Screenshot (προαιρετικό, έως 5MB)",
+        bugSubmit: "Αποστολή Αναφοράς",
         districts: {
           "Λευκωσία": "Λευκωσία", "Λεμεσός": "Λεμεσός",
           "Λάρνακα": "Λάρνακα", "Πάφος": "Πάφος", "Αμμόχωστος": "Αμμόχωστος"
@@ -198,10 +300,17 @@
       },
       en: {
         all: "All", nearMe: "Near me", locating: "Locating...",
+        myLocation: "My location",
         map: "Map", list: "List", shift: "On-call",
         pharmPhone: "Pharmacy", homePhone: "Home",
         noData: "No on-call pharmacies found for this selection.",
         themeAuto: "⚙️ Auto", themeLight: "☀️ Light", themeDark: "🌙 Dark",
+        nightBanner: "🌙 Pharmacies are closed (until 08:00) — please call the home phone first.",
+        bugTitle: "🐞 Report a Bug",
+        bugDescLabel: "Problem description *",
+        bugDescPlaceholder: "Describe what happened...",
+        bugFileLabel: "Screenshot (optional, up to 5MB)",
+        bugSubmit: "Send Report",
         districts: {
           "Λευκωσία": "Nicosia", "Λεμεσός": "Limassol",
           "Λάρνακα": "Larnaca", "Πάφος": "Paphos", "Αμμόχωστος": "Famagusta"
@@ -226,12 +335,20 @@
       attribution: "&copy; OpenStreetMap contributors"
     }).addTo(map);
     const markersLayer = L.layerGroup().addTo(map);
+    let userMarker = null;
 
     const pharmacyIcon = L.divIcon({
       className: "",
       html: `<div style="width:28px;height:28px;border-radius:50%;background:#10b981;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:grid;place-items:center;color:#fff;font-weight:900;font-size:16px;line-height:1;">+</div>`,
       iconSize: [28, 28],
       iconAnchor: [14, 14]
+    });
+
+    const userIcon = L.divIcon({
+      className: "",
+      html: `<div class="user-dot"></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
     });
 
     function getEffectiveTheme() {
@@ -253,13 +370,30 @@
       if (state.theme === "auto") applyTheme();
     });
 
-    function getActiveCyprusDate() {
+    function getCyprusNowParts() {
       const nowStr = new Date().toLocaleString("en-CA", { timeZone: "Asia/Nicosia", hour12: false });
       const [datePart, timePart] = nowStr.split(", ");
+      const [year, month, day] = datePart.split("-").map(Number);
       const hour = parseInt(timePart.split(":")[0], 10);
+      return { datePart, year, month, day, hour };
+    }
+
+    function getActiveCyprusDate() {
+      const { datePart, hour } = getCyprusNowParts();
       const d = new Date(datePart + "T12:00:00");
       if (hour < 8) d.setDate(d.getDate() - 1);
       return d.toISOString().slice(0, 10);
+    }
+
+    function updateNightBanner() {
+      const { month, hour } = getCyprusNowParts();
+      const isSummer = month >= 5 && month <= 9; // Μάιος - Σεπτέμβριος: 23:00, Οκτ - Απρ: 22:00
+      const closeHour = isSummer ? 23 : 22;
+      const isNight = hour >= closeHour || hour < 8;
+
+      const banner = document.getElementById("night-banner");
+      banner.textContent = I18N[state.lang].nightBanner;
+      banner.style.display = isNight ? "block" : "none";
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -316,19 +450,41 @@
       });
     }
 
-    function render() {
+    function updateUserMarker() {
+      if (!state.userLoc) return;
+      const t = I18N[state.lang];
+      if (userMarker) {
+        userMarker.setLatLng([state.userLoc.lat, state.userLoc.lng]);
+        userMarker.setPopupContent(`<strong>${t.myLocation}</strong>`);
+      } else {
+        userMarker = L.marker([state.userLoc.lat, state.userLoc.lng], {
+          icon: userIcon,
+          zIndexOffset: 1000
+        }).bindPopup(`<strong>${t.myLocation}</strong>`).addTo(map);
+      }
+    }
+
+    function render(skipFitBounds = false) {
       const t = I18N[state.lang];
       document.getElementById("lang-btn").textContent = state.lang === "el" ? "EN" : "GR";
       document.getElementById("btn-map").textContent = t.map;
       document.getElementById("btn-list").textContent = t.list;
       document.getElementById("gps-text").textContent = t.nearMe;
+      document.getElementById("bug-title").textContent = t.bugTitle;
+      document.getElementById("bug-desc-label").textContent = t.bugDescLabel;
+      document.getElementById("bug-desc").placeholder = t.bugDescPlaceholder;
+      document.getElementById("bug-file-label").textContent = t.bugFileLabel;
+      document.getElementById("bug-submit").textContent = t.bugSubmit;
+
       if (state.activeDate) {
         const [y, m, d] = state.activeDate.split("-");
         document.getElementById("shift-label").textContent = `${t.shift}: ${d}/${m}/${y}`;
       }
 
+      updateNightBanner();
       renderChips();
       applyTheme();
+      updateUserMarker();
 
       let list = state.pharmacies.filter(p => state.district === "ALL" || p.district === state.district);
       if (state.userLoc) {
@@ -349,7 +505,7 @@
           bounds.push([p.lat, p.lng]);
         }
       });
-      if (bounds.length && state.view === "map") {
+      if (!skipFitBounds && bounds.length && state.view === "map") {
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
       }
 
@@ -358,6 +514,22 @@
         ? `<div class="empty-state">${t.noData}</div>`
         : list.map(p => `<div class="card">${buildCardHTML(p)}</div>`).join("");
     }
+
+    // Bug modal events
+    const bugModal = document.getElementById("bug-modal");
+    document.getElementById("bug-btn").onclick = () => {
+      document.getElementById("bug-device-info").value =
+        `Date: ${new Date().toISOString()} | Shift: ${state.activeDate} | UA: ${navigator.userAgent}`;
+      bugModal.classList.add("open");
+    };
+    document.getElementById("bug-close").onclick = () => bugModal.classList.remove("open");
+    bugModal.onclick = (e) => { if (e.target === bugModal) bugModal.classList.remove("open"); };
+    document.getElementById("bug-form").onsubmit = () => {
+      setTimeout(() => {
+        bugModal.classList.remove("open");
+        document.getElementById("bug-form").reset();
+      }, 300);
+    };
 
     document.getElementById("theme-btn").onclick = () => {
       const order = ["auto", "light", "dark"];
@@ -369,7 +541,7 @@
     document.getElementById("lang-btn").onclick = () => {
       state.lang = state.lang === "el" ? "en" : "el";
       localStorage.setItem("lang", state.lang);
-      render();
+      render(true);
     };
 
     document.getElementById("btn-map").onclick = () => {
@@ -397,7 +569,7 @@
         (pos) => {
           state.userLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           btn.classList.add("active");
-          render();
+          render(true);
           map.setView([state.userLoc.lat, state.userLoc.lng], 13);
         },
         () => { document.getElementById("gps-text").textContent = I18N[state.lang].nearMe; },
