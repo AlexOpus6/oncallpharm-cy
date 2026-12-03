@@ -260,19 +260,17 @@
         <h2 id="bug-title">🐞 Αναφορά Προβλήματος</h2>
         <button class="close-btn" id="bug-close" type="button">✕</button>
       </div>
-      <form id="bug-form" action="https://formsubmit.co/439692f7eb3224e0b05506aecf585b0f" method="POST" enctype="multipart/form-data" target="_blank">
-        <input type="hidden" name="_subject" value="OnCallPharm CY - Bug Report" />
-        <input type="hidden" name="_template" value="table" />
-        <input type="hidden" name="device_info" id="bug-device-info" />
+      <form id="bug-form" data-endpoint="https://formsubmit.co/ajax/YOUR_ID_HERE">
         <div class="form-group">
           <label for="bug-desc" id="bug-desc-label">Περιγραφή προβλήματος *</label>
           <textarea id="bug-desc" name="description" required placeholder="Περιγράψτε τι συνέβη..."></textarea>
         </div>
         <div class="form-group" style="margin-top: 10px;">
-          <label for="bug-file" id="bug-file-label">Screenshot (προαιρετικό, έως 5MB)</label>
+          <label for="bug-file" id="bug-file-label">Screenshot (προαιρετικό)</label>
           <input type="file" id="bug-file" name="attachment" accept="image/*" />
         </div>
-        <button type="submit" class="submit-btn" id="bug-submit" style="margin-top: 12px;">Αποστολή Αναφοράς</button>
+        <div id="bug-status" style="font-size:0.85rem;font-weight:600;margin-top:8px;min-height:20px;"></div>
+        <button type="submit" class="submit-btn" id="bug-submit" style="margin-top: 8px;">Αποστολή Αναφοράς</button>
       </form>
     </div>
   </div>
