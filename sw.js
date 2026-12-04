@@ -1,4 +1,4 @@
-const CACHE_NAME = "oncallpharm-cy-v5.1";
+const CACHE_NAME = "oncallpharm-cy-v5.2";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./logo.png"];
 
 self.addEventListener("install", (e) => {
