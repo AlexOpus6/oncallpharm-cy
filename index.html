@@ -30,7 +30,7 @@
     }
 
     [data-theme="dark"] {
-      --bg: #0b1120;
+      --bg: #171e29;
       --surface: #1e293b;
       --surface-2: #0f172a;
       --text: #f8fafc;
@@ -120,9 +120,6 @@
     /* Main Area */
     main { flex: 1; position: relative; overflow: hidden; }
     #map { width: 100%; height: 100%; background: var(--bg); }
-    [data-theme="dark"] .maplibregl-canvas {
-      filter: brightness(0.78) contrast(1.04);
-    }
     .maplibregl-ctrl-attrib {
       font-size: 10px !important;
       opacity: 0.75;
@@ -223,30 +220,31 @@
       display: grid; place-items: center;
     }
 
-    /* Map Markers */
+    /* Map Markers (wrapper keeps MapLibre transform separate from scale) */
+    .pharm-pin-wrap { cursor: pointer; }
     .pharm-pin {
       width: 30px; height: 30px; border-radius: 50%;
       background: #10b981; border: 3px solid #ffffff;
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
       display: grid; place-items: center; color: #ffffff;
       font-weight: 900; font-size: 16px; line-height: 1;
-      cursor: pointer; transition: transform 0.15s ease;
+      transition: transform 0.15s ease;
     }
     .pharm-pin.selected {
       transform: scale(1.25); background: #059669;
-      box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.3), 0 3px 10px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.35), 0 3px 10px rgba(0, 0, 0, 0.5);
     }
 
     .user-dot {
       width: 18px; height: 18px; border-radius: 50%;
-      background: #2563eb; border: 3px solid #ffffff;
-      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25), 0 2px 6px rgba(0, 0, 0, 0.35);
+      background: #3b82f6; border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.28), 0 2px 6px rgba(0, 0, 0, 0.4);
       animation: gpsPulse 2s infinite;
     }
     @keyframes gpsPulse {
-      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35); }
-      70% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0), 0 2px 6px rgba(0, 0, 0, 0.35); }
-      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 2px 6px rgba(0, 0, 0, 0.35); }
+      0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4); }
+      70% { box-shadow: 0 0 0 12px rgba(59, 130, 246, 0), 0 2px 6px rgba(0, 0, 0, 0.4); }
+      100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0), 0 2px 6px rgba(0, 0, 0, 0.4); }
     }
 
     /* Bug Report Modal */
@@ -422,6 +420,10 @@
     };
 
     const DISTRICTS = ["Λευκωσία", "Λεμεσός", "Λάρνακα", "Πάφος", "Αμμόχωστος"];
+    const MAP_STYLES = {
+      light: "https://tiles.openfreemap.org/styles/bright",
+      dark: "https://tiles.openfreemap.org/styles/dark"
+    };
 
     let state = {
       lang: localStorage.getItem("lang") || "el",
@@ -442,14 +444,89 @@
       return state.theme;
     }
 
-    // MapLibre GL + OpenFreeMap (Liberty Vector Style with soft dimming in Dark Mode)
+    let currentMapTheme = getEffectiveTheme();
+
+    // MapLibre GL + OpenFreeMap
     const map = new maplibregl.Map({
       container: "map",
-      style: "https://tiles.openfreemap.org/styles/liberty",
+      style: MAP_STYLES[currentMapTheme],
       center: [33.203, 35.095],
       zoom: 8.5,
       attributionControl: { compact: true }
     });
+
+    // Google Maps Dark Mode Palette Override
+    function applyGoogleDarkStyle() {
+      if (currentMapTheme !== "dark") return;
+      const style = map.getStyle();
+      if (!style || !style.layers) return;
+
+      const safePaint = (id, prop, val) => {
+        try { map.setPaintProperty(id, prop, val); } catch (e) {}
+      };
+
+      style.layers.forEach((layer) => {
+        const id = layer.id.toLowerCase();
+        const type = layer.type;
+
+        if (type === "background") {
+          safePaint(layer.id, "background-color", "#212832");
+        } else if (type === "fill") {
+          if (id.includes("water")) {
+            safePaint(layer.id, "fill-color", "#17263c");
+          } else if (id.includes("park") || id.includes("green") || id.includes("wood") || id.includes("grass") || id.includes("landcover")) {
+            safePaint(layer.id, "fill-color", "#1f3530");
+          } else if (id.includes("building")) {
+            safePaint(layer.id, "fill-color", "#293341");
+            safePaint(layer.id, "fill-outline-color", "#313d4d");
+          } else if (id.includes("landuse") || id.includes("residential") || id.includes("urban")) {
+            safePaint(layer.id, "fill-color", "#242d38");
+          }
+        } else if (type === "line") {
+          if (id.includes("water")) {
+            safePaint(layer.id, "line-color", "#17263c");
+          } else if (id.includes("motorway") || id.includes("trunk")) {
+            if (id.includes("casing")) {
+              safePaint(layer.id, "line-color", "#2b251c");
+            } else {
+              safePaint(layer.id, "line-color", "#8c7a5b");
+            }
+          } else if (id.includes("primary") || id.includes("secondary") || id.includes("major")) {
+            if (id.includes("casing")) {
+              safePaint(layer.id, "line-color", "#1d242e");
+            } else {
+              safePaint(layer.id, "line-color", "#4f5f75");
+            }
+          } else if (id.includes("road") || id.includes("street") || id.includes("highway") || id.includes("minor") || id.includes("tertiary") || id.includes("link") || id.includes("service")) {
+            if (id.includes("casing")) {
+              safePaint(layer.id, "line-color", "#1b222b");
+            } else {
+              safePaint(layer.id, "line-color", "#3a4554");
+            }
+          } else if (id.includes("boundary")) {
+            safePaint(layer.id, "line-color", "#475569");
+          }
+        } else if (type === "symbol") {
+          if (id.includes("water")) {
+            safePaint(layer.id, "text-color", "#6b93c9");
+            safePaint(layer.id, "text-halo-color", "#17263c");
+          } else if (id.includes("road") || id.includes("highway") || id.includes("street")) {
+            safePaint(layer.id, "text-color", "#f1f5f9");
+            safePaint(layer.id, "text-halo-color", "#1a222d");
+            safePaint(layer.id, "text-halo-width", 1.8);
+          } else if (id.includes("place") || id.includes("city") || id.includes("town") || id.includes("village") || id.includes("label")) {
+            safePaint(layer.id, "text-color", "#f8fafc");
+            safePaint(layer.id, "text-halo-color", "#171e29");
+            safePaint(layer.id, "text-halo-width", 2);
+          } else if (id.includes("poi")) {
+            safePaint(layer.id, "text-color", "#94a3b8");
+            safePaint(layer.id, "text-halo-color", "#1a222d");
+          }
+        }
+      });
+    }
+
+    map.on("style.load", applyGoogleDarkStyle);
 
     let pharmacyMarkers = [];
     let userMarker = null;
@@ -461,6 +538,11 @@
       const t = I18N[state.lang];
       const labels = { auto: t.themeAuto, light: t.themeLight, dark: t.themeDark };
       document.getElementById("theme-btn").textContent = labels[state.theme];
+
+      if (currentMapTheme !== eff) {
+        currentMapTheme = eff;
+        map.setStyle(MAP_STYLES[eff]);
+      }
     }
 
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -641,15 +723,19 @@
 
       list.forEach(p => {
         if (p.lat != null && p.lng != null) {
-          const el = document.createElement("div");
-          el.className = "pharm-pin";
-          el.textContent = "+";
-          el.addEventListener("click", (e) => {
+          const wrap = document.createElement("div");
+          wrap.className = "pharm-pin-wrap";
+          const pin = document.createElement("div");
+          pin.className = "pharm-pin";
+          pin.textContent = "+";
+          wrap.appendChild(pin);
+
+          wrap.addEventListener("click", (e) => {
             e.stopPropagation();
-            openSheet(p, el);
+            openSheet(p, pin);
           });
 
-          const marker = new maplibregl.Marker({ element: el })
+          const marker = new maplibregl.Marker({ element: wrap })
             .setLngLat([p.lng, p.lat])
             .addTo(map);
           pharmacyMarkers.push(marker);
