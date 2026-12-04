@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./logo.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <style>
     :root {
       --bg: #f8fafc;
@@ -120,8 +120,12 @@
     /* Main Area */
     main { flex: 1; position: relative; overflow: hidden; }
     #map { width: 100%; height: 100%; background: var(--bg); }
-    [data-theme="dark"] .leaflet-tile-pane {
+    [data-theme="dark"] .maplibregl-canvas {
       filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(95%);
+    }
+    .maplibregl-ctrl-attrib {
+      font-size: 10px !important;
+      opacity: 0.75;
     }
 
     /* List View */
@@ -171,7 +175,7 @@
 
     /* Floating Controls */
     .floating-bar {
-      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
       display: flex; align-items: center; gap: 8px; z-index: 1000;
       transition: transform 0.25s ease, opacity 0.25s ease;
     }
@@ -188,7 +192,7 @@
     .view-toggle button.active { background: var(--accent); color: #ffffff; }
 
     .fab-gps {
-      position: absolute; bottom: 18px; right: 14px; z-index: 1000;
+      position: absolute; bottom: 24px; right: 14px; z-index: 1000;
       width: 46px; height: 46px; border-radius: 50%;
       background: var(--surface); color: var(--text); border: 1px solid var(--border);
       box-shadow: var(--shadow); font-size: 1.2rem; cursor: pointer;
@@ -226,7 +230,7 @@
       box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
       display: grid; place-items: center; color: #ffffff;
       font-weight: 900; font-size: 16px; line-height: 1;
-      transition: transform 0.15s ease;
+      cursor: pointer; transition: transform 0.15s ease;
     }
     .pharm-pin.selected {
       transform: scale(1.25); background: #059669;
@@ -372,7 +376,7 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
     const I18N = {
       el: {
@@ -430,31 +434,17 @@
       selectedMarkerEl: null
     };
 
-    // Map Setup with CARTO Voyager
-    const map = L.map("map", { zoomControl: false }).setView([35.095, 33.203], 9);
-    const lightTiles = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5l4b_1_f9ebd4f7a792aeafaf6eb235", {
-      maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO"
+    // MapLibre GL + OpenFreeMap (Liberty Vector Style)
+    const map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      center: [33.203, 35.095],
+      zoom: 8.5,
+      attributionControl: { compact: true }
     });
-    let currentTileLayer = null;
 
-    const markersLayer = L.layerGroup().addTo(map);
+    let pharmacyMarkers = [];
     let userMarker = null;
-
-    const userIcon = L.divIcon({
-      className: "",
-      html: `<div class="user-dot"></div>`,
-      iconSize: [18, 18],
-      iconAnchor: [9, 9]
-    });
-
-    function createPharmacyIcon() {
-      return L.divIcon({
-        className: "",
-        html: `<div class="pharm-pin">+</div>`,
-        iconSize: [30, 30],
-        iconAnchor: [15, 15]
-      });
-    }
 
     function getEffectiveTheme() {
       if (state.theme === "auto") {
@@ -470,11 +460,6 @@
       const t = I18N[state.lang];
       const labels = { auto: t.themeAuto, light: t.themeLight, dark: t.themeDark };
       document.getElementById("theme-btn").textContent = labels[state.theme];
-
-      if (!currentTileLayer) {
-        lightTiles.addTo(map);
-        currentTileLayer = lightTiles;
-      }
     }
 
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -559,14 +544,11 @@
     const floatingBar = document.getElementById("floating-bar");
     const fabGps = document.getElementById("gps-btn");
 
-    function openSheet(p, markerEl) {
+    function openSheet(p, pinEl) {
       if (state.selectedMarkerEl) state.selectedMarkerEl.classList.remove("selected");
-      if (markerEl) {
-        const pin = markerEl.querySelector(".pharm-pin");
-        if (pin) {
-          pin.classList.add("selected");
-          state.selectedMarkerEl = pin;
-        }
+      if (pinEl) {
+        pinEl.classList.add("selected");
+        state.selectedMarkerEl = pinEl;
       }
       sheetContent.innerHTML = buildCardHTML(p);
       sheet.classList.add("open");
@@ -606,15 +588,14 @@
 
     function updateUserMarker() {
       if (!state.userLoc) return;
-      const t = I18N[state.lang];
       if (userMarker) {
-        userMarker.setLatLng([state.userLoc.lat, state.userLoc.lng]);
-        userMarker.setPopupContent(`<strong>${t.myLocation}</strong>`);
+        userMarker.setLngLat([state.userLoc.lng, state.userLoc.lat]);
       } else {
-        userMarker = L.marker([state.userLoc.lat, state.userLoc.lng], {
-          icon: userIcon,
-          zIndexOffset: 1000
-        }).bindPopup(`<strong>${t.myLocation}</strong>`).addTo(map);
+        const el = document.createElement("div");
+        el.className = "user-dot";
+        userMarker = new maplibregl.Marker({ element: el })
+          .setLngLat([state.userLoc.lng, state.userLoc.lat])
+          .addTo(map);
       }
     }
 
@@ -652,22 +633,32 @@
       }
 
       // Render Map Markers
-      markersLayer.clearLayers();
-      const bounds = [];
+      pharmacyMarkers.forEach(m => m.remove());
+      pharmacyMarkers = [];
+      const bounds = new maplibregl.LngLatBounds();
+      let hasBounds = false;
+
       list.forEach(p => {
         if (p.lat != null && p.lng != null) {
-          const marker = L.marker([p.lat, p.lng], { icon: createPharmacyIcon() });
-          marker.on("click", (e) => {
-            L.DomEvent.stopPropagation(e);
-            openSheet(p, marker.getElement());
+          const el = document.createElement("div");
+          el.className = "pharm-pin";
+          el.textContent = "+";
+          el.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openSheet(p, el);
           });
-          markersLayer.addLayer(marker);
-          bounds.push([p.lat, p.lng]);
+
+          const marker = new maplibregl.Marker({ element: el })
+            .setLngLat([p.lng, p.lat])
+            .addTo(map);
+          pharmacyMarkers.push(marker);
+          bounds.extend([p.lng, p.lat]);
+          hasBounds = true;
         }
       });
 
-      if (!skipFitBounds && bounds.length && state.view === "map") {
-        map.fitBounds(bounds, { padding: [45, 45], maxZoom: 13 });
+      if (!skipFitBounds && hasBounds && state.view === "map") {
+        map.fitBounds(bounds, { padding: 55, maxZoom: 13, duration: 500 });
       }
 
       // Render List Cards (with search filter)
@@ -769,7 +760,7 @@
       document.getElementById("map").style.display = "block";
       document.getElementById("list-view").style.display = "none";
       fabGps.classList.remove("hidden");
-      setTimeout(() => map.invalidateSize(), 100);
+      setTimeout(() => map.resize(), 100);
     };
 
     document.getElementById("btn-list").onclick = () => {
@@ -793,7 +784,7 @@
           fabGps.classList.add("active");
           closeSheet();
           render(true);
-          map.setView([state.userLoc.lat, state.userLoc.lng], 13);
+          map.flyTo({ center: [state.userLoc.lng, state.userLoc.lat], zoom: 13 });
         },
         () => { fabGps.textContent = "📍"; },
         { enableHighAccuracy: true, timeout: 10000 }
