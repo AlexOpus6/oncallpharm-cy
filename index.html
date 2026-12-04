@@ -120,9 +120,6 @@
     /* Main Area */
     main { flex: 1; position: relative; overflow: hidden; }
     #map { width: 100%; height: 100%; background: var(--bg); }
-    [data-theme="dark"] .maplibregl-canvas {
-      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(95%);
-    }
     .maplibregl-ctrl-attrib {
       font-size: 10px !important;
       opacity: 0.75;
@@ -422,6 +419,11 @@
     };
 
     const DISTRICTS = ["Λευκωσία", "Λεμεσός", "Λάρνακα", "Πάφος", "Αμμόχωστος"];
+    const MAP_STYLES = {
+      light: "https://tiles.openfreemap.org/styles/liberty",
+      dark: "https://tiles.openfreemap.org/styles/fiord"
+    };
+
     let state = {
       lang: localStorage.getItem("lang") || "el",
       theme: localStorage.getItem("theme") || "auto",
@@ -434,10 +436,19 @@
       selectedMarkerEl: null
     };
 
-    // MapLibre GL + OpenFreeMap (Liberty Vector Style)
+    function getEffectiveTheme() {
+      if (state.theme === "auto") {
+        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      return state.theme;
+    }
+
+    let currentMapTheme = getEffectiveTheme();
+
+    // MapLibre GL + OpenFreeMap (Liberty for Light, Fiord for Dark)
     const map = new maplibregl.Map({
       container: "map",
-      style: "https://tiles.openfreemap.org/styles/liberty",
+      style: MAP_STYLES[currentMapTheme],
       center: [33.203, 35.095],
       zoom: 8.5,
       attributionControl: { compact: true }
@@ -446,13 +457,6 @@
     let pharmacyMarkers = [];
     let userMarker = null;
 
-    function getEffectiveTheme() {
-      if (state.theme === "auto") {
-        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      }
-      return state.theme;
-    }
-
     function applyTheme() {
       const eff = getEffectiveTheme();
       document.documentElement.setAttribute("data-theme", eff);
@@ -460,6 +464,11 @@
       const t = I18N[state.lang];
       const labels = { auto: t.themeAuto, light: t.themeLight, dark: t.themeDark };
       document.getElementById("theme-btn").textContent = labels[state.theme];
+
+      if (currentMapTheme !== eff) {
+        currentMapTheme = eff;
+        map.setStyle(MAP_STYLES[eff]);
+      }
     }
 
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
