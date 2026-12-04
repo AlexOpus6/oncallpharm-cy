@@ -429,11 +429,11 @@
 
     // Map Setup with CARTO Voyager (Light) & CARTO Dark Matter (Dark)
     const map = L.map("map", { zoomControl: false }).setView([35.095, 33.203], 9);
-    const lightTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      maxZoom: 19, subdomains: "abcd", attribution: "&copy; OpenStreetMap &copy; CARTO"
+    const lightTiles = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5l4b_1_f9ebd4f7a792aeafaf6eb235", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO"
     });
-    const darkTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      maxZoom: 19, subdomains: "abcd", attribution: "&copy; OpenStreetMap &copy; CARTO"
+    const darkTiles = L.tileLayer("https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png?key=cb1_5l4b_1_f9ebd4f7a792aeafaf6eb235", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO"
     });
     let currentTileLayer = null;
 
