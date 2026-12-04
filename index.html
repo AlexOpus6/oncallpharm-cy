@@ -22,6 +22,8 @@
       --accent: #10b981;
       --accent-dark: #059669;
       --accent-soft: rgba(16, 185, 129, 0.14);
+      --nearest: #f59e0b;
+      --nearest-dark: #d97706;
       --shadow: 0 4px 16px rgba(15, 23, 42, 0.10);
       --shadow-lg: 0 -6px 28px rgba(15, 23, 42, 0.16);
       --warn-bg: #fef3c7;
@@ -39,6 +41,8 @@
       --accent: #10b981;
       --accent-dark: #34d399;
       --accent-soft: rgba(16, 185, 129, 0.18);
+      --nearest: #f59e0b;
+      --nearest-dark: #d97706;
       --shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
       --shadow-lg: 0 -6px 30px rgba(0, 0, 0, 0.55);
       --warn-bg: #451a03;
@@ -146,8 +150,9 @@
       padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px;
     }
     .card.nearest {
-      border: 2px solid var(--accent);
-      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.18);
+      border: 3px solid var(--nearest);
+      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.28);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.09) 0%, var(--surface) 45%);
     }
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .card-title { font-size: 1rem; font-weight: 700; line-height: 1.25; }
@@ -156,7 +161,7 @@
       background: var(--accent-soft); color: var(--accent-dark);
       font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
     }
-    .badge.nearest-badge { background: var(--accent); color: #ffffff; }
+    .badge.nearest-badge { background: var(--nearest); color: #ffffff; }
     .card-addr { font-size: 0.88rem; color: var(--text); line-height: 1.35; }
     .card-extra { font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
 
@@ -233,6 +238,15 @@
     .pharm-pin.selected {
       transform: scale(1.25); background: #059669;
       box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.35), 0 3px 10px rgba(0, 0, 0, 0.5);
+    }
+    .pharm-pin.nearest-pin {
+      width: 34px; height: 34px; font-size: 18px;
+      background: var(--nearest);
+      box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.34), 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+    .pharm-pin.nearest-pin.selected {
+      transform: scale(1.22); background: var(--nearest-dark);
+      box-shadow: 0 0 0 7px rgba(245, 158, 11, 0.45), 0 3px 12px rgba(0, 0, 0, 0.55);
     }
 
     .user-dot {
@@ -564,15 +578,17 @@
       return d.toISOString().slice(0, 10);
     }
 
-    function updateNightBanner() {
+    function isNightHours() {
       const { month, hour } = getCyprusNowParts();
       const isSummer = month >= 5 && month <= 9;
       const closeHour = isSummer ? 23 : 22;
-      const isNight = hour >= closeHour || hour < 8;
+      return hour >= closeHour || hour < 8;
+    }
 
+    function updateNightBanner() {
       const banner = document.getElementById("night-banner");
       banner.textContent = I18N[state.lang].nightBanner;
-      banner.style.display = isNight ? "block" : "none";
+      banner.style.display = isNightHours() ? "block" : "none";
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -596,6 +612,9 @@
         : `<span class="badge">${t.districts[p.district] || p.district}</span>`;
       const nearestBadge = isNearest ? `<span class="badge nearest-badge">★ ${t.nearest}</span>` : "";
 
+      const homePrimary = isNightHours() && Boolean(p.home_phone);
+      const pharmPrimary = !homePrimary;
+
       const addrQuery = encodeURIComponent(`${p.address}, ${p.municipality}, Cyprus`);
       const gmapsQuery = encodeURIComponent(`Φαρμακείο ${p.name}, ${p.address}, ${p.municipality}, Cyprus`);
       const wazeUrl = `https://waze.com/ul?q=${addrQuery}&navigate=yes`;
@@ -610,8 +629,8 @@
         <div class="card-addr">${p.address}${p.municipality ? `, ${p.municipality}` : ""}</div>
         ${p.address_extra ? `<div class="card-extra">${p.address_extra}</div>` : ""}
         <div class="btn-row">
-          ${p.pharmacy_phone ? `<a class="action-btn primary" href="tel:${p.pharmacy_phone}">📞 ${t.pharmPhone}</a>` : ""}
-          ${p.home_phone ? `<a class="action-btn" href="tel:${p.home_phone}">🏠 ${t.homePhone}</a>` : ""}
+          ${p.pharmacy_phone ? `<a class="action-btn ${pharmPrimary ? "primary" : ""}" href="tel:${p.pharmacy_phone}">📞 ${t.pharmPhone}</a>` : ""}
+          ${p.home_phone ? `<a class="action-btn ${homePrimary ? "primary" : ""}" href="tel:${p.home_phone}">🏠 ${t.homePhone}</a>` : ""}
         </div>
         <div class="btn-row">
           <a class="action-btn" href="${wazeUrl}" target="_blank" rel="noopener">Waze</a>
@@ -627,13 +646,13 @@
     const floatingBar = document.getElementById("floating-bar");
     const fabGps = document.getElementById("gps-btn");
 
-    function openSheet(p, pinEl) {
+    function openSheet(p, pinEl, isNearest = false) {
       if (state.selectedMarkerEl) state.selectedMarkerEl.classList.remove("selected");
       if (pinEl) {
         pinEl.classList.add("selected");
         state.selectedMarkerEl = pinEl;
       }
-      sheetContent.innerHTML = buildCardHTML(p);
+      sheetContent.innerHTML = buildCardHTML(p, isNearest);
       sheet.classList.add("open");
       floatingBar.classList.add("hidden");
       fabGps.classList.add("hidden");
@@ -721,18 +740,21 @@
       const bounds = new maplibregl.LngLatBounds();
       let hasBounds = false;
 
-      list.forEach(p => {
+      list.forEach((p, idx) => {
         if (p.lat != null && p.lng != null) {
+          const isNearest = Boolean(state.userLoc && idx === 0 && p.distanceKm != null);
           const wrap = document.createElement("div");
           wrap.className = "pharm-pin-wrap";
+          wrap.style.zIndex = isNearest ? "10" : "1";
+
           const pin = document.createElement("div");
-          pin.className = "pharm-pin";
+          pin.className = `pharm-pin ${isNearest ? "nearest-pin" : ""}`;
           pin.textContent = "+";
           wrap.appendChild(pin);
 
           wrap.addEventListener("click", (e) => {
             e.stopPropagation();
-            openSheet(p, pin);
+            openSheet(p, pin, isNearest);
           });
 
           const marker = new maplibregl.Marker({ element: wrap })
