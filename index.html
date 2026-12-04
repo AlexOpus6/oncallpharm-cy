@@ -120,6 +120,9 @@
     /* Main Area */
     main { flex: 1; position: relative; overflow: hidden; }
     #map { width: 100%; height: 100%; background: var(--bg); }
+    [data-theme="dark"] .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(95%);
+    }
 
     /* List View */
     #list-view {
@@ -427,12 +430,9 @@
       selectedMarkerEl: null
     };
 
-    // Map Setup with CARTO Voyager (Light) & CARTO Dark Matter (Dark)
+    // Map Setup with CARTO Voyager
     const map = L.map("map", { zoomControl: false }).setView([35.095, 33.203], 9);
     const lightTiles = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5l4b_1_f9ebd4f7a792aeafaf6eb235", {
-      maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO"
-    });
-    const darkTiles = L.tileLayer("https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png?key=cb1_5l4b_1_f9ebd4f7a792aeafaf6eb235", {
       maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO"
     });
     let currentTileLayer = null;
@@ -466,15 +466,14 @@
     function applyTheme() {
       const eff = getEffectiveTheme();
       document.documentElement.setAttribute("data-theme", eff);
+      document.querySelector('meta[name="theme-color"]').setAttribute("content", eff === "dark" ? "#1e293b" : "#10b981");
       const t = I18N[state.lang];
       const labels = { auto: t.themeAuto, light: t.themeLight, dark: t.themeDark };
       document.getElementById("theme-btn").textContent = labels[state.theme];
 
-      const desiredTiles = eff === "dark" ? darkTiles : lightTiles;
-      if (currentTileLayer !== desiredTiles) {
-        if (currentTileLayer) map.removeLayer(currentTileLayer);
-        desiredTiles.addTo(map);
-        currentTileLayer = desiredTiles;
+      if (!currentTileLayer) {
+        lightTiles.addTo(map);
+        currentTileLayer = lightTiles;
       }
     }
 
