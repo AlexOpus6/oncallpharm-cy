@@ -14,6 +14,7 @@ from curl_cffi import requests as cffi_requests
 
 GOV_PAGE_URL = "https://www.gov.cy/moh-phs/documents/diimereyonta-farmakeia/"
 GEOCACHE_PATH = "data/geocache.json"
+OVERRIDES_PATH = "data/coords_overrides.json"
 OUTPUT_PATH = "data/pharmacies.json"
 CYPRUS_TZ = ZoneInfo("Asia/Nicosia")
 
@@ -55,10 +56,13 @@ DISTRICT_KEYWORDS = {
 }
 
 
-def load_geocache():
-    if os.path.exists(GEOCACHE_PATH):
-        with open(GEOCACHE_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+def load_json_file(path):
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
     return {}
 
 
@@ -94,14 +98,61 @@ def fetch_with_retry(url, timeout=25):
     raise RuntimeError(f"Αποτυχία λήψης {url}: {last_err}")
 
 
-def geocode_address(cache_key, address, municipality, district, cache):
+def geocode_address(cache_key, full_name, address, municipality, district, cache, overrides):
+    # 0. Χειροκίνητες διορθώσεις (πάντα προτεραιότητα)
+    if cache_key in overrides:
+        return overrides[cache_key]
+
     if cache_key in cache:
         return cache[cache_key]
 
-    parts = [p for p in [address, municipality, district, "Cyprus"] if p]
-    query = ", ".join(parts)
+    # 1. Αναζήτηση του ίδιου του φαρμακείου (POI) στο OpenStreetMap
+    if full_name and (municipality or district):
+        try:
+            poi_query = f"{full_name}, {municipality or district}, Cyprus"
+            resp = requests.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={"q": poi_query, "format": "json", "limit": 3, "countrycodes": "cy"},
+                headers=NOMINATIM_HEADERS,
+                timeout=15,
+            )
+            time.sleep(1.1)
+            for r in resp.json():
+                if r.get("type") == "pharmacy":
+                    coords = {"lat": float(r["lat"]), "lng": float(r["lon"])}
+                    cache[cache_key] = coords
+                    return coords
+        except Exception as e:
+            print(f"Nominatim POI error for '{full_name}': {e}")
 
-    # 1. Προσπάθεια με ArcGIS (πιο ακριβές για διευθύνσεις Κύπρου)
+    # 2. Structured αναζήτηση στο ArcGIS (ξεχωριστά οδός και δήμος)
+    try:
+        resp = requests.get(
+            "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
+            params={
+                "address": address,
+                "city": municipality or district,
+                "region": district,
+                "sourceCountry": "CYP",
+                "f": "json",
+                "maxLocations": 1,
+            },
+            headers=NOMINATIM_HEADERS,
+            timeout=15,
+        )
+        data = resp.json()
+        candidates = data.get("candidates", [])
+        if candidates and candidates[0].get("score", 0) >= 80:
+            loc = candidates[0]["location"]
+            coords = {"lat": float(loc["y"]), "lng": float(loc["x"])}
+            cache[cache_key] = coords
+            return coords
+    except Exception as e:
+        print(f"ArcGIS structured error for '{address}, {municipality}': {e}")
+
+    # 3. Fallback: ArcGIS SingleLine (χωρίς να μπλέκει district αν υπάρχει municipality)
+    parts = [p for p in [address, municipality or district, "Cyprus"] if p]
+    query = ", ".join(parts)
     try:
         resp = requests.get(
             "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
@@ -117,9 +168,9 @@ def geocode_address(cache_key, address, municipality, district, cache):
             cache[cache_key] = coords
             return coords
     except Exception as e:
-        print(f"ArcGIS error for '{query}': {e}")
+        print(f"ArcGIS SingleLine error for '{query}': {e}")
 
-    # 2. Fallback σε Nominatim (OpenStreetMap)
+    # 4. Fallback: Nominatim (OpenStreetMap)
     try:
         resp = requests.get(
             "https://nominatim.openstreetmap.org/search",
@@ -245,7 +296,8 @@ def main():
         (now + timedelta(days=1)).strftime("%Y-%m-%d"),
     }
 
-    geocache = load_geocache()
+    geocache = load_json_file(GEOCACHE_PATH)
+    overrides = load_json_file(OVERRIDES_PATH)
     records = []
     used_sources = []
 
@@ -303,7 +355,11 @@ def main():
             district = detect_district(pharm_tel, fallback_district or row.get("_sheet_name", ""))
 
             cache_key = f"am_{am}" if am else f"{address}_{municipality}".lower()
-            coords = geocode_address(cache_key, address, municipality, district, geocache) if address else None
+            coords = (
+                geocode_address(cache_key, full_name, address, municipality, district, geocache, overrides)
+                if address
+                else None
+            )
 
             records.append({
                 "id": am,
